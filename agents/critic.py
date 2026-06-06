@@ -1,6 +1,6 @@
 import json
 import os
-
+import time
 from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -9,7 +9,7 @@ from state import AgentState
 load_dotenv()
 
 llm = ChatGoogleGenerativeAI(
-    model="gemini-2.5-flash",
+    model="gemini-2.5-flash-lite",
     temperature=0,
     google_api_key=os.getenv(
         "GOOGLE_API_KEY"
@@ -57,21 +57,30 @@ def critic_node(
 
     try:
 
-        response = llm.invoke(
-            [
-                (
-                    "system",
-                    SYSTEM_PROMPT
-                ),
-                (
-                    "human",
-                    json.dumps(
-                        search_results,
-                        indent=2
+       
+
+        for attempt in range(3):
+
+            try:
+
+                response = llm.invoke(...)
+
+                break
+
+            except Exception as e:
+
+                if "RESOURCE_EXHAUSTED" in str(e):
+
+                    wait_time = 60
+
+                    print(
+                        f"[WRITER] Rate limited. Waiting {wait_time}s..."
                     )
-                )
-            ]
-        )
+
+                    time.sleep(wait_time)
+
+                else:
+                    raise e
 
         content = (
             response.content
