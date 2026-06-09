@@ -16,17 +16,119 @@ research_graph = None
 class ResearchRequest(BaseModel):
     query: str
 
-@app.on_event("startup")
-async def startup_event():
+from contextlib import asynccontextmanager
+
+research_graph = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global research_graph
+
+    print(
+        "[STARTUP] Building graph..."
+    )
+
     research_graph = build_graph()
 
-@app.get("/")
-def home():
-    return {
-        "message": "Multi-Agent Research Assistant API is running"
-    }
+    yield
 
+    print(
+        "[SHUTDOWN] API stopped."
+    )
+
+
+app = FastAPI(
+    title="Multi-Agent Research Assistant",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+from fastapi.responses import HTMLResponse
+
+
+@app.get(
+    "/",
+    response_class=HTMLResponse
+)
+def home():
+
+    return """
+    <html>
+
+    <head>
+        <title>
+            Multi-Agent Research Assistant
+        </title>
+    </head>
+
+    <body>
+
+        <h1>
+            Multi-Agent Research Assistant
+        </h1>
+
+        <textarea
+            id="query"
+            rows="5"
+            cols="60"
+            placeholder="Enter your research query..."
+        ></textarea>
+
+        <br><br>
+
+        <button onclick="research()">
+            Research
+        </button>
+
+        <pre id="output"></pre>
+
+        <script>
+
+        async function research() {
+
+            const query =
+                document.getElementById(
+                    "query"
+                ).value;
+
+            document.getElementById(
+                "output"
+            ).textContent =
+                "Researching...";
+
+            const response =
+                await fetch(
+                    "/research",
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type":
+                            "application/json"
+                        },
+
+                        body: JSON.stringify(
+                            { query }
+                        )
+                    }
+                );
+
+            const data =
+                await response.json();
+
+            document.getElementById(
+                "output"
+            ).textContent =
+                data.report;
+        }
+
+        </script>
+
+    </body>
+
+    </html>
+    """
 
 @app.get("/health")
 def health():
